@@ -265,7 +265,7 @@ def pixel_icon(cells, x0, y0, cell):
     for cy, row in enumerate(cells):
         for cx, value in enumerate(row):
             if value:
-                paths[value] += f"M{x0 + cx * cell} {y0 + cy * cell}h{cell - 1}v{cell - 1}h-{cell - 1}z"
+                paths[value] += f"M{x0 + cx * cell} {y0 + cy * cell}h{cell}v{cell}h-{cell}z"
     return "".join(
         f'<path fill="{fill}" shape-rendering="crispEdges" d="{d}"/>' for fill, d in ((BRAND, paths[1]), (GOLD, paths[2])) if d
     )
@@ -348,7 +348,7 @@ def build_button(f, index, label, primary=False):
 
 # ------------------------------------------------------------------- footer
 def build_footer(f):
-    w, h = 1280, 320
+    w, h = 1280, 368
     cell = 16
     cols = w // cell  # 80
     board_rows = 4
@@ -358,7 +358,7 @@ def build_footer(f):
     rng = random.Random(7)
     body = [grid_background(w, h)]
     style = (
-        "@keyframes fall{0%{transform:translateY(-64px)}100%{transform:translateY(var(--d))}}"
+        "@keyframes fall{0%{transform:translateY(144px)}100%{transform:translateY(var(--d))}}"
         ".piece{animation:fall var(--t) steps(var(--s)) infinite}"
         + REDUCED_MOTION
     )
@@ -381,19 +381,25 @@ def build_footer(f):
     for c, y, color in blocks:
         body.append(f'<rect x="{c * cell}" y="{y}" width="{cell - 1}" height="{cell - 1}" fill="{color}"/>')
     # falling pieces
+    pieces = []
     shapes = {"T": [(0, 0), (1, 0), (2, 0), (1, 1)], "L": [(0, 0), (0, 1), (0, 2), (1, 2)], "I": [(0, 0), (0, 1), (0, 2), (0, 3)], "O": [(0, 0), (1, 0), (0, 1), (1, 1)]}
     for col, shape, color, dur, delay in [(12, "T", PIECES[2], 5.5, 0), (41, "L", PIECES[1], 6.5, 1.8), (66, "I", PIECES[0], 4.8, 3.1), (28, "O", PIECES[3], 7.2, 4.4)]:
         cells = shapes[shape]
         rows = max(r for _, r in cells) + 1
-        land = base_y - rows * cell - 16 - 64
-        steps = max(1, int((land + 64) // cell))
+        land = base_y - rows * cell - 16
+        steps = max(1, int((land - 144) // cell))
         rects = "".join(
             f'<rect x="{(col + dx) * cell}" y="{dy * cell}" width="{cell - 1}" height="{cell - 1}" fill="{color}"/>'
             for dx, dy in cells
         )
-        body.append(
+        pieces.append(
             f'<g class="piece" style="--d:{land}px;--t:{dur}s;--s:{steps};animation-delay:{delay}s;transform:translateY(-200px)">{rects}</g>'
         )
+    fall_top = 208
+    body.append(
+        f'<clipPath id="fall"><rect x="0" y="{fall_top}" width="{w}" height="{h - fall_top}"/></clipPath>'
+        f'<g clip-path="url(#fall)">{"".join(pieces)}</g>'
+    )
     # copy
     body.append(f'<rect x="64" y="56" width="16" height="16" fill="{GOLD}"/>')
     body.append(text(f["meta"], "END OF TRANSMISSION", 96, 72, 18, MUTED, 3))
