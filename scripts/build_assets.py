@@ -42,13 +42,17 @@ GRID = 8
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets"
 
+# Final JVRCAB logo (CJ monogram) on its native 6 × 7 block grid.
+# G/R = gold/red block; g = gold block chamfered at the top-left corner;
+# r = red block chamfered at the bottom-right corner; . = empty.
 LOGO_GRID = [
-    "sSS....",
-    "S...PP.",
-    "S..P..P",
-    "S..S..P",
-    ".SS...P",
-    "....PPp",
+    "gGG...",
+    "G.....",
+    "G..RR.",
+    "G....R",
+    ".GG..R",
+    ".....R",
+    "...RRr",
 ]
 
 
@@ -127,23 +131,19 @@ def grid_background(width, height, radius=0):
 
 def logo_cells(x0, y0, cell):
     """Logo mark as a list of (svg element, column, row)."""
-
-    def filled(cx, cy):
-        return 0 <= cy < len(LOGO_GRID) and 0 <= cx < len(LOGO_GRID[0]) and LOGO_GRID[cy][cx] != "."
-
     items = []
     for cy, row in enumerate(LOGO_GRID):
         for cx, symbol in enumerate(row):
             if symbol == ".":
                 continue
-            fill = BRAND if symbol.lower() == "p" else GOLD
+            fill = BRAND if symbol.lower() == "r" else GOLD
             x, y = x0 + cx * cell, y0 + cy * cell
-            if symbol.isupper():
-                element = f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="{fill}"/>'
-            elif filled(cx + 1, cy) or filled(cx, cy + 1):
+            if symbol == "g":
                 element = f'<path fill="{fill}" d="M{x} {y + cell}L{x + cell} {y}V{y + cell}Z"/>'
-            else:
+            elif symbol == "r":
                 element = f'<path fill="{fill}" d="M{x} {y}H{x + cell}L{x} {y + cell}Z"/>'
+            else:
+                element = f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" fill="{fill}"/>'
             items.append((element, cx, cy))
     return items
 
@@ -176,9 +176,9 @@ def build_header(f):
     body.append(f'<rect class="blink" x="{cursor_x:.0f}" y="310" width="12" height="20" fill="{GOLD}"/>')
     # logo mark, assembled cell by cell
     cell = 32
-    lx, ly = 1216 - 7 * cell, 104
+    lx, ly = 1216 - 6 * cell, 96
     for i, (element, cx, cy) in enumerate(sorted(logo_cells(lx, ly, cell), key=lambda c: (c[2], c[1]))):
-        body.append(f'<g class="cell" style="animation-delay:{0.25 + i * 0.06:.2f}s">{element}</g>')
+        body.append(f'<g class="cell" shape-rendering="crispEdges" style="animation-delay:{0.25 + i * 0.06:.2f}s">{element}</g>')
     # scan line over the whole panel
     body.append(f'<rect class="scan" x="0" y="0" width="{w}" height="1" fill="{BRAND}" opacity="0"/>')
     # footer row
@@ -410,15 +410,26 @@ def build_footer(f):
 
 
 # ------------------------------------------------------------------- avatar
+# Official logo outlines (CJ logo/SVG/Asset 1.svg, viewBox 453.33 × 530.15). The avatar uses
+# them directly instead of the block grid so no anti-aliasing seams appear between blocks.
+LOGO_VIEWBOX = (453.33, 530.15)
+LOGO_OUTLINES = [
+    (BRAND, "377.62 227.21 453.33 227.21 453.33 454.38 377.62 530.15 226.14 530.15 226.14 454.38 377.62 454.38"),
+    (BRAND, "226.67 151.47 377.62 151.47 377.62 227.21 226.67 227.21"),
+    (GOLD, "75.68 0 227.19 0 227.19 75.77 75.68 75.77 75.68 302.94 0 302.94 0 75.77"),
+    (GOLD, "75.68 302.94 226.67 302.94 226.67 378.68 75.68 378.68"),
+]
+
+
 def build_avatar_svg():
-    size, cell = 512, 48
-    x0 = (size - 7 * cell) // 2
-    y0 = (size - 6 * cell) // 2
+    size, logo_height = 512, 320
+    scale = logo_height / LOGO_VIEWBOX[1]
+    x0 = (size - LOGO_VIEWBOX[0] * scale) / 2
+    y0 = (size - logo_height) / 2
+    shapes = "".join(f'<polygon fill="{fill}" points="{points}"/>' for fill, points in LOGO_OUTLINES)
     body = (
-        '<defs><pattern id="g" width="16" height="16" patternUnits="userSpaceOnUse">'
-        f'<path d="M16 0H0V16" fill="none" stroke="{SURFACE}" stroke-width="2"/></pattern></defs>'
-        f'<rect width="{size}" height="{size}" fill="{BG}"/><rect width="{size}" height="{size}" fill="url(#g)"/>'
-        + "".join(e for e, _, _ in logo_cells(x0, y0, cell))
+        f'<rect width="{size}" height="{size}" fill="{BG}"/>'
+        f'<g transform="translate({x0:.2f} {y0:.2f}) scale({scale:.5f})">{shapes}</g>'
     )
     return svg(size, size, body, "JVRCAB logo")
 
